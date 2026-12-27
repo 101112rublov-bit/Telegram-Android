@@ -7,22 +7,37 @@ jobs:
       - uses: actions/checkout@v4
         with:
           submodules: recursive
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
-      - name: Build
+
+      - name: Install Android SDK packages
+        run: |
+          echo "ANDROID_HOME=$ANDROID_SDK_ROOT" >> $GITHUB_ENV
+          echo "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin" >> $GITHUB_PATH
+          SDKM=$(find $ANDROID_SDK_ROOT -name sdkmanager 2>/dev/null | head -n 1)
+          yes | "$SDKM" --licenses || true
+          "$SDKM" "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+
+      - name: Build APK
         run: |
           chmod +x ./gradlew
-          ./gradlew :TMessagesProj:assembleArm64Debug --no-daemon
-      - name: Collect
+          ./gradlew :TMessagesProj:tasks --all | grep -i "^assemble.*Debug" | tee tasks.txt
+          TASK=$(grep -m1 -oE "assemble[A-Za-z0-9]*Debug" tasks.txt)
+          echo "Selected task: $TASK"
+          test -n "$TASK"
+          ./gradlew :TMessagesProj:$TASK --no-daemon
+
+      - name: Collect APKs
         run: |
           mkdir -p artifacts
-          find TMessagesProj/build/outputs -type f | tee outputs.txt
-          find . -name "*.apk" -type f -exec cp -v {} artifacts/ \;
+          find TMessagesProj/build/outputs -name "*.apk" -type f -exec cp -v {} artifacts/ \;
           ls -la artifacts/
           test -n "$(ls -A artifacts)"
-      - name: Upload
+
+      - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: MefGram-APK
