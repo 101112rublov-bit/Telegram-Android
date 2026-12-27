@@ -1,0 +1,27 @@
+name: Build MefGram
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Build
+        run: |
+          chmod +x ./gradlew
+          ./gradlew :TMessagesProj:assembleDebug --no-daemon
+      - name: Collect
+        run: |
+          mkdir -p artifacts
+          find . -name "*.apk" -type f -exec cp -v {} artifacts/ \;
+          ls -la artifacts/
+      - name: Upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: MefGram-APK
+          path: artifacts/*.apk
